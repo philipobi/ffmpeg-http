@@ -22,7 +22,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Multipart, State};
+use axum::extract::{DefaultBodyLimit, Multipart, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -62,7 +62,13 @@ pub fn build_app(cfg: Config) -> Router {
         .route("/", get(index))
         .route("/health", get(health))
         .route("/capabilities", get(capabilities))
-        .route("/v1/process", post(process))
+        // Axum's DefaultBodyLimit (2 MiB) otherwise truncates the multipart
+        // stream mid-part and multer reports a generic parse error. Upload
+        // size is enforced by our own budget in the handlers instead.
+        .route(
+            "/v1/process",
+            post(process).layer(DefaultBodyLimit::disable()),
+        )
         .route("/probe", post(probe))
         .with_state(AppState {
             cfg,

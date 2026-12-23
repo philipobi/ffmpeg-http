@@ -253,6 +253,33 @@ async fn process_round_trips_single_output() {
 }
 
 #[tokio::test]
+async fn process_round_trips_upload_larger_than_axum_default_limit() {
+    // Regression: axum's 2 MiB DefaultBodyLimit used to truncate the
+    // multipart stream mid-part (multer then reported a generic parse
+    // error). Real media uploads are tens of MiB.
+    let (base, _dir) = start_with_limit(16 * 1024 * 1024).await;
+    let client = reqwest::Client::new();
+    let big = vec![b'x'; 3 * 1024 * 1024];
+    let (ct, body) = process_body(
+        "in.bin",
+        &big,
+        r#"{"commands":[["-i","in.bin","out.bin"]],"outputs":["out.bin"]}"#,
+    );
+    let resp = client
+        .post(format!("{base}/v1/process"))
+        .bearer_auth("secret")
+        .header("content-type", ct)
+        .body(body)
+        .send()
+        .await
+        .unwrap();
+    let status = resp.status();
+    let out = resp.bytes().await.unwrap();
+    assert_eq!(status, 200, "body: {}", String::from_utf8_lossy(&out[..out.len().min(300)]));
+    assert_eq!(out.len(), big.len());
+}
+
+#[tokio::test]
 async fn process_multi_command_multi_output_zips() {
     let (base, _dir) = start().await;
     let client = reqwest::Client::new();
