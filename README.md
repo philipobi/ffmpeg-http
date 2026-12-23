@@ -142,7 +142,7 @@ With Apple `container` on macOS (bind to a Tailscale IP to expose it on your
 tailnet only):
 
 ```bash
-container build -t ffmpeg-http:local .
+./build-container.sh   # wraps the build for this machine's container setup
 container run -d --name ffmpeg-http \
   -p 100.x.y.z:8080:8080 \
   -e CONVERTER_TOKEN=change-me \
@@ -152,12 +152,12 @@ container run -d --name ffmpeg-http \
 Published images (GHCR, built by GitHub Actions on tags) can be pulled
 instead of building locally.
 
-> **Apple `container` build note:** if the builder VM cannot resolve
-> `index.crates.io` (observed with `container` 1.8: image pulls and apk work,
-> crates.io DNS does not), vendor the dependencies and build offline:
-> `cargo vendor vendor`, add the standard `[source.crates-io]` replacement
-> snippet to `.cargo/config.toml`, and add `--offline` to the `cargo build`
-> line in a copy of the Dockerfile.
+> **Apple `container` build note:** the builder VM's stub resolver
+> (`192.168.64.1`) refuses DNS queries (observed with `container` 1.8), so
+> cargo cannot reach `index.crates.io` during the build. `./build-container.sh`
+> passes `--dns 1.1.1.1` to `container build` to work around it (override
+> with e.g. `DNS=8.8.8.8`); with Docker the plain build needs no workaround.
+> Building offline with vendored dependencies also works as a fallback.
 
 ## Development
 
