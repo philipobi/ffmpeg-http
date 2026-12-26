@@ -19,9 +19,11 @@
           packages = with pkgs; [
             cargo
             clippy
+            kache
             rustc
             rustfmt
           ];
+          RUSTC_WRAPPER = "${pkgs.kache}/bin/kache";
         };
       });
     };
